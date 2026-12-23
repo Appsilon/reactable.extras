@@ -265,4 +265,51 @@ test_that("tables are sorted correctly according to direction", {
     32:1
   )
 
+  expect_equal(
+    sort_table(mtcars_with_id, c("cyl", "mpg"), c("desc", "asc")),
+    arrange(mtcars_with_id, desc(cyl), mpg)
+  )
+
+  expect_equal(
+    sort_table(mtcars_with_id, c("cyl", "mpg"), c("asc", "desc")),
+    arrange(mtcars_with_id, cyl, desc(mpg))
+  )
+})
+
+test_that("reactable_extras_server handles single and multi-column sorting", {
+  testServer(
+    reactable_extras_server,
+    args = list(
+      data = motor_trend_cars,
+      total_pages = 4,
+      defaultSorted = list(cyl = "desc", mpg = "asc")
+    ),
+    {
+      session$setInputs("page_controls-first_page" = 0)
+      expected_page_1 <- head(motor_trend_cars, 8)
+
+      session$setInputs("reactable__reactable__sorted" = list(cyl = "desc"))
+      expect_equal(
+        select(reactable_data(), -.internal_uuid),
+        arrange(expected_page_1, desc(cyl)),
+        ignore_attr = TRUE
+      )
+
+      session$setInputs("reactable__reactable__sorted" = list(cyl = "desc", mpg = "asc"))
+      expect_equal(
+        select(reactable_data(), -.internal_uuid),
+        arrange(expected_page_1, desc(cyl), mpg),
+        ignore_attr = TRUE
+      )
+
+      session$setInputs("reactable__reactable__sorted" = NULL)
+      expect_equal(
+        select(reactable_data(), -.internal_uuid),
+        expected_page_1,
+        ignore_attr = TRUE
+      )
+
+      expect_no_error(output$reactable)
+    }
+  )
 })
