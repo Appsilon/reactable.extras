@@ -242,14 +242,27 @@ hide_internal_uuid <- function(args) {
 }
 
 sort_table <- function(data, column_name, direction) {
-  column_name <- rlang::sym(column_name)
-  if (direction == "asc") {
-    data |>
-      dplyr::arrange(!!column_name)
-  } else if (direction == "desc") {
-    data |>
-      dplyr::arrange(dplyr::desc(!!column_name))
+  column_syms <- if (rlang::is_symbol(column_name)) {
+    list(column_name)
+  } else {
+    rlang::syms(column_name)
   }
+
+  sort_exprs <- purrr::map2(
+    column_syms,
+    direction,
+    function(col, dir) {
+      if (dir == "asc") {
+        col
+      } else if (dir == "desc") {
+        rlang::expr(dplyr::desc(!!col))
+      } else {
+        stop("`direction` values must be \"asc\" or \"desc\".")
+      }
+    }
+  )
+
+  dplyr::arrange(data, !!!sort_exprs)
 }
 
 #' @rdname reactable-extras-server
@@ -298,15 +311,17 @@ reactable_extras_server <- function(id, data, total_pages = 4, sortable = TRUE, 
       return_reactable_page(id = "page_controls", total_pages = total_pages)
 
     shiny::observe({
-      if (is.null(column_sort())) {
+      if (length(column_sort()) == 0) {
         data |>
           get_data_on_page(page_number = page_number(), total_pages = total_pages) |>
           reactable_data()
       } else {
-        column_name <- rlang::sym(names(column_sort()))
         data |>
           get_data_on_page(page_number = page_number(), total_pages = total_pages) |>
-          sort_table(column_name = column_name, direction = column_sort()[[1]]) |>
+          sort_table(
+            column_name = names(column_sort()),
+            direction = unlist(column_sort(), use.names = FALSE)
+          ) |>
           reactable_data()
       }
 
